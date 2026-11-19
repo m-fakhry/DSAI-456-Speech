@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CTC Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Same bench as Trellis Lab (Lectures 5-6): strips on a grey bench, plates stay white like printed figures. */
+:root {
+  --bench: #eef1f5;
+  --strip: #ffffff;
+  --ink: #17202b;
+  --muted: #586374;
+  --rule: #d3dae3;
+  --accent: #2a75d3;
+  --mark: #d9821a;
+  --plate: #ffffff;
+  --good: #2e9d5b;
+  --bad: #cf3b30;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bench: #10151c; --strip: #18202a; --ink: #e6ebf1; --muted: #9aa6b5;
+    --rule: #2c3846; --accent: #6aa5ef; --mark: #f0a245; --plate: #ffffff; --good: #4cc27f; --bad: #f0685d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bench: #10151c; --strip: #18202a; --ink: #e6ebf1; --muted: #9aa6b5;
+  --rule: #2c3846; --accent: #6aa5ef; --mark: #f0a245; --plate: #ffffff; --good: #4cc27f; --bad: #f0685d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bench); color: var(--ink); font: 16px/1.45 var(--font-ui);
+  padding-inline: clamp(16px, 3vw, 36px); padding-block: 20px 32px;
+}
+header { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; justify-content: space-between; margin-bottom: 16px; }
+h1 { font-size: 1.6rem; font-weight: 600; margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
+.spec { font-family: var(--font-num); font-size: 0.82rem; color: var(--muted); margin: 4px 0 0; }
+.keys { font-size: 0.82rem; color: var(--muted); }
+kbd { font-family: var(--font-num); font-size: 0.78rem; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--strip); color: var(--ink); }
+button {
+  font: 500 0.92rem var(--font-ui); color: var(--ink); background: var(--strip);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 7px 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: default; }
+button[aria-pressed="true"], button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button + button { margin-left: -1px; }
+main { display: grid; gap: 14px; }
+section.strip { background: var(--strip); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px 12px; display: grid; gap: 10px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.bar .grow { flex: 1 1 auto; }
+svg.plate { display: block; width: 100%; height: auto; background: var(--plate); border-radius: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
+svg.plate text { font-family: var(--font-ui); }
+svg.plate text.halo { paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.read { font: 0.92rem var(--font-num); color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.4em; overflow-wrap: anywhere; }
+.read b { color: var(--ink); font-weight: 500; }
+.hint { font-size: 0.88rem; color: var(--muted); margin: 0; }
+.verdict { font-size: 1rem; padding: 8px 12px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 8%, var(--strip)); border: 1px solid var(--rule); }
+.verdict.good { background: color-mix(in srgb, var(--good) 12%, var(--strip)); border-color: color-mix(in srgb, var(--good) 55%, var(--rule)); }
+.verdict.bad { background: color-mix(in srgb, var(--mark) 16%, var(--strip)); border-color: var(--mark); }
+.verdict b { font-weight: 600; }
+input[type="text"] { font: 0.95rem var(--font-num); color: var(--ink); background: var(--strip); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--muted); }
+/* symbol chips, as on the slides: tinted fill, coloured border and letter */
+.sym { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 5px; border-radius: 5px;
+       font: 500 0.95rem var(--font-num); color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent);
+       border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.sym.empty { color: var(--muted); --c: #9aa3ad; font-style: italic; font-family: var(--font-ui); font-size: 0.85rem; }
+.chips { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.pen button { font-family: var(--font-num); min-width: 42px; justify-content: center; }
+/* score tables */
+table.scores { border-collapse: separate; border-spacing: 4px; font-size: 0.9rem; }
+table.scores th { font-weight: 500; color: var(--muted); padding: 0 4px; text-align: center; }
+table.scores th.sy { font: 500 1.05rem var(--font-num); }
+table.scores td { border-radius: 5px; padding: 0; width: 5.2em; }
+table.scores input { width: 100%; font: 0.95rem var(--font-num); text-align: center; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 5px; padding: 5px 2px; }
+.cols2 { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 14px 22px; align-items: start; }
+@media (max-width: 900px) { .cols2 { grid-template-columns: 1fr; } }
+/* path list */
+.paths { display: grid; gap: 4px; }
+.path { display: grid; grid-template-columns: var(--chipsW, 9em) var(--numW, 9em) 5.2em minmax(60px, 1fr); gap: 10px; align-items: center;
+        text-align: left; padding: 4px 8px; border-radius: 6px; white-space: normal; }
+.path .num { font: 0.9rem var(--font-num); color: var(--muted); }
+.path .p { font: 500 0.95rem var(--font-num); text-align: right; }
+.path .barbg { height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--rule) 60%, transparent); overflow: hidden; }
+.path .barfg { height: 100%; background: #e04a3f; opacity: 0.75; }
+.path[aria-pressed="true"] { background: color-mix(in srgb, #e04a3f 12%, var(--strip)); color: var(--ink); border-color: #e04a3f; }
+.path[aria-pressed="true"] .num { color: var(--muted); }
+/* decode */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.card { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; align-content: start; }
+.card h2 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.card h2 small { font: 0.82rem var(--font-num); color: var(--muted); font-weight: 400; }
+.tr { display: grid; grid-template-columns: 5.5em 1fr 4.2em; gap: 8px; align-items: center; font: 0.9rem var(--font-num); }
+.tr .barbg { height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--rule) 60%, transparent); overflow: hidden; }
+.tr .barfg { height: 100%; background: var(--muted); }
+.tr.best .barfg { background: var(--good); }
+.tr.best { font-weight: 600; }
+.beam { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.beamcol { border: 1px solid var(--rule); border-radius: 8px; padding: 8px; min-width: 205px; display: grid; gap: 5px; align-content: start; }
+.beamcol h3 { font-size: 0.88rem; font-weight: 600; margin: 0 0 2px; color: var(--muted); }
+.cand { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 4px 6px; border-radius: 6px; border: 1px solid transparent; }
+.cand .nums { font: 0.78rem var(--font-num); color: var(--muted); text-align: right; }
+.cand .tot { font: 600 0.9rem var(--font-num); text-align: right; }
+.cand.kept { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.cand.pruned { opacity: 0.42; }
+.cand.pruned .tot { text-decoration: line-through; }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; font-size: 0.9rem; }
+.slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.slider output { font: 0.88rem var(--font-num); color: var(--muted); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CTC Lab</h1>
+    <p class="spec">Lecture 7 · blank ε · collapse = merge repeats, then remove ε · after Hannun (2017), distill.pub/2017/ctc</p>
+  </div>
+  <div class="bar">
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-collapse" aria-controls="panel-collapse" aria-selected="true">1 · Collapse</button>
+      <button role="tab" id="tab-lattice" aria-controls="panel-lattice" aria-selected="false">2 · Lattice</button>
+      <button role="tab" id="tab-decode" aria-controls="panel-decode" aria-selected="false">3 · Decode</button>
+    </div>
+    <span class="keys" id="keys"><kbd>Space</kbd> random alignment</span>
+  </div>
+</header>
+
+<main>
+<!-- ======================================================= 1. Collapse -->
+<div id="panel-collapse" role="tabpanel" aria-labelledby="tab-collapse" class="panel" style="display:grid;gap:14px">
+  <section class="strip" aria-labelledby="h-collapse">
+    <div class="bar">
+      <h2 id="h-collapse">Draw an alignment, watch it collapse</h2>
+      <span class="grow"></span>
+      <label class="inline">Transcript <input type="text" id="c-target" value="salaam" size="9" maxlength="8" spellcheck="false" aria-label="Transcript"></label>
+      <button type="button" id="c-minus" aria-label="Remove a frame">− frame</button>
+      <button type="button" id="c-plus" aria-label="Add a frame">+ frame</button>
+    </div>
+    <div class="bar">
+      <span class="hint">Pen:</span>
+      <span class="seg pen" id="c-pen" aria-label="Symbol to paint"></span>
+      <span class="hint">then click or drag over the frames.</span>
+      <span class="grow"></span>
+      <button type="button" id="c-ex">Slide example</button>
+      <button type="button" id="c-trap">Trap</button>
+      <button type="button" id="c-short">Shortest</button>
+      <button type="button" id="c-rand">Random</button>
+    </div>
+    <svg class="plate" id="c-plot" role="img" aria-label="An alignment, its merged repeats, and the transcript after removing ε"></svg>
+    <div class="verdict" id="c-verdict" aria-live="polite"></div>
+    <div class="read" id="c-read"></div>
+    <div class="bar">
+      <label class="inline">or type one <input type="text" id="c-type" size="34" spellcheck="false" placeholder="e.g.  - s s a l a - a m m   (- is ε)" aria-label="Type an alignment"></label>
+      <button type="button" id="c-go">Collapse it</button>
+    </div>
+  </section>
+</div>
+
+<!-- ======================================================= 2. Lattice -->
+<div id="panel-lattice" role="tabpanel" aria-labelledby="tab-lattice" class="panel" hidden style="display:grid;gap:14px">
+  <section class="strip" aria-labelledby="h-scores">
+    <div class="cols2">
+      <div style="display:grid;gap:8px">
+        <div class="bar">
+          <h2 id="h-scores">Network scores <i>p<sub>t</sub>(k)</i></h2>
+        </div>
+        <table class="scores" id="l-scores" aria-label="Scores, one column per frame"></table>
+        <div class="bar">
+          <button type="button" id="l-minus">− frame</button>
+          <button type="button" id="l-plus">+ frame</button>
+          <button type="button" id="l-toy">Toy from the slides</button>
+        </div>
+        <p class="hint">Edit a score: the other two of that frame rescale so the column still adds up to 1.</p>
+      </div>
+      <div style="display:grid;gap:8px">
+        <div class="bar">
+          <label class="inline">Transcript <input type="text" id="l-target" value="sa" size="6" maxlength="4" spellcheck="false" aria-label="Transcript over s and a"></label>
+          <span class="seg" aria-label="Transcript presets">
+            <button type="button" class="l-pre" data-y="sa">sa</button>
+            <button type="button" class="l-pre" data-y="aa">aa</button>
+            <button type="button" class="l-pre" data-y="as">as</button>
+            <button type="button" class="l-pre" data-y="saa">saa</button>
+          </span>
+          <span class="grow"></span>
+          <label class="inline"><input type="checkbox" id="l-dead"> hide nodes that cannot finish</label>
+        </div>
+        <div class="bar">
+          <button type="button" id="l-step">Step</button>
+          <button type="button" id="l-fill">Fill all</button>
+          <button type="button" id="l-clear">Clear</button>
+          <span class="hint">Click a cell to see its equation. Edges: <b style="color:#555">stay</b>, <b style="color:#2e9d5b">advance</b>, <b style="color:#2a75d3">skip</b>; thicker = carries more.</span>
+        </div>
+      </div>
+    </div>
+    <svg class="plate" id="l-plot" role="img" aria-label="The CTC lattice"></svg>
+    <div class="read" id="l-read" aria-live="polite"></div>
+  </section>
+  <section class="strip" aria-labelledby="h-paths">
+    <div class="bar">
+      <h2 id="h-paths">Every alignment, scored</h2>
+      <span class="grow"></span>
+      <span class="hint">Click an alignment to draw it on the lattice.</span>
+    </div>
+    <div class="paths" id="l-paths"></div>
+    <div class="verdict" id="l-sum" aria-live="polite"></div>
+  </section>
+</div>
+
+<!-- ======================================================= 3. Decode -->
+<div id="panel-decode" role="tabpanel" aria-labelledby="tab-decode" class="panel" hidden style="display:grid;gap:14px">
+  <section class="strip" aria-labelledby="h-dscores">
+    <div class="cols2">
+      <div style="display:grid;gap:8px">
+        <div class="bar"><h2 id="h-dscores">Network scores <i>p<sub>t</sub>(k)</i></h2></div>
+        <table class="scores" id="d-scores" aria-label="Scores, one column per frame"></table>
+        <div class="bar">
+          <button type="button" id="d-minus">− frame</button>
+          <button type="button" id="d-plus">+ frame</button>
+        </div>
+      </div>
+      <div style="display:grid;gap:8px">
+        <div class="bar">
+          <span class="hint">Presets:</span>
+          <button type="button" id="d-act">Activity 4</button>
+          <button type="button" id="d-trap">Greedy trap</button>
+        </div>
+        <p class="hint" id="d-presetnote"></p>
+        <div class="bar">
+          <span class="hint">Beam width <i>k</i>:</span>
+          <span class="seg" id="d-k" aria-label="Beam width"></span>
+          <span class="grow"></span>
+          <button type="button" id="d-step">Step</button>
+          <button type="button" id="d-run">Run all</button>
+          <button type="button" id="d-reset">Reset</button>
+        </div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card" id="d-greedy"></div>
+      <div class="card" id="d-exact"></div>
+    </div>
+    <div class="beam" id="d-beam" aria-label="Prefix beam search, one column per frame"></div>
+    <div class="verdict" id="d-verdict" aria-live="polite"></div>
+  </section>
+  <section class="strip" aria-labelledby="h-lm">
+    <div class="bar">
+      <h2 id="h-lm">Add a language model: score = log P<sub>CTC</sub> + λ log P<sub>LM</sub> + β · words</h2>
+    </div>
+    <div class="cols2">
+      <div style="display:grid;gap:10px;min-width:250px">
+        <label class="slider">λ (trust in the LM) <output id="o-lam">0.00</output>
+          <input type="range" id="lam" min="0" max="1" step="0.01" value="0"></label>
+        <label class="slider">β (bonus per word) <output id="o-beta">0.00</output>
+          <input type="range" id="beta" min="0" max="2" step="0.05" value="0"></label>
+        <div class="read" id="lm-read"></div>
+      </div>
+      <svg class="plate" id="lm-plot" role="img" aria-label="Score of each candidate against lambda"></svg>
+    </div>
+    <div class="verdict" id="lm-verdict" aria-live="polite"></div>
+  </section>
+</div>
+</main>
+
+<script>
+"use strict";
+// ================================================================= shared
+const SVGNS = "http://www.w3.org/2000/svg";
+const EPS = "ε";
+const $ = id => document.getElementById(id);
+const COL = { gray: "#555555", green: "#2e9d5b", blue: "#2a75d3", red: "#e04a3f", purple: "#8a4fc7", orange: "#e08a3f",
+              light: "#d5dde8", faint: "#e9edf2", muted: "#586374", ink: "#17202b", node: "#dfe4ec" };
+const PALETTE = { "ε": "#555555", s: "#2a75d3", a: "#e04a3f", l: "#d08a00", m: "#2e9d5b", b: "#8a4fc7" };
+const EXTRA = ["#0f8b8d", "#b5487a", "#6b7a1f", "#7a5c3a", "#3f51b5", "#c0392b", "#16794d"];
+function symColor(c) {
+  if (PALETTE[c]) return PALETTE[c];
+  let h = 0; for (const ch of c) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return EXTRA[h % EXTRA.length];
+}
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x, y }, attrs || {}), parent); t.textContent = s; return t; }
+function tip(node, s) { const t = document.createElementNS(SVGNS, "title"); t.textContent = s; node.appendChild(t); }
+const SUB = "₀₁₂₃₄₅₆₇₈₉";
+const sub = n => String(n).split("").map(d => SUB[+d]).join("");
+const fmt = v => (v === 0 ? "0" : Math.abs(v) >= 0.001 ? (+v.toFixed(4)).toString() : v.toExponential(1));
+const fmt3 = v => (v === 0 ? "0" : Math.abs(v) >= 0.001 ? (+v.toFixed(3)).toString() : v.toExponential(1));
+const pct = v => `${Math.round(100 * v)}%`;
+const big = n => { if (n < 1e6) return Math.round(n).toLocaleString("en-US"); const [m, e] = n.toExponential(2).split("e+"); return `${m} × 10<sup>${e}</sup>`; };
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function chipsHTML(seq, emptyLabel = "(empty)") {
+  if (!seq.length) return `<span class="sym empty">${emptyLabel}</span>`;
+  return `<span class="chips">${seq.map(c => `<span class="sym" style="--c:${symColor(c)}">${esc(c)}</span>`).join("")}</span>`;
+}
+function svgChip(parent, x, y, c, w, h, opts = {}) {
+  const color = symColor(c), g = el("g", { opacity: opts.opacity ?? 1 }, parent);
+  el("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 6, fill: color, "fill-opacity": c === EPS ? 0.13 : 0.22,
+               stroke: color, "stroke-opacity": 0.75, "stroke-width": 1.6 }, g);
+  txt(g, x, y + h * 0.17, c, { fill: color, "font-size": Math.min(22, h * 0.55), "text-anchor": "middle", "font-family": "IBM Plex Mono, monospace" });
+  return g;
+}
+function arrow(parent, x1, y1, x2, y2, r1, r2, color, width, dash) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  const head = Math.max(8, width * 2.4);
+  const sx = x1 + ux * r1, sy = y1 + uy * r1, ex = x2 - ux * r2, ey = y2 - uy * r2;
+  const g = el("g", {}, parent);
+  el("line", { x1: sx, y1: sy, x2: ex - ux * head * 0.8, y2: ey - uy * head * 0.8, stroke: color, "stroke-width": width,
+               "stroke-dasharray": dash || null, "stroke-linecap": "round" }, g);
+  const px = -uy, py = ux, bx = ex - ux * head, by = ey - uy * head;
+  el("polygon", { points: `${ex},${ey} ${bx + px * head * 0.42},${by + py * head * 0.42} ${bx - px * head * 0.42},${by - py * head * 0.42}`, fill: color }, g);
+  return g;
+}
+
+// ---------- CTC core (the same rules as code/make_figs_lec7.py) ----------
+function collapse(path) {
+  const out = []; let prev = null;
+  for (const c of path) { if (c !== prev && c !== EPS) out.push(c); prev = c; }
+  return out;
+}
+const extend = y => { const z = [EPS]; for (const c of y) z.push(c, EPS); return z; };
+const canSkip = (z, j) => j >= 2 && z[j] !== EPS && z[j] !== z[j - 2];          // Case 2
+const preds = (z, j) => { const p = [j]; if (j >= 1) p.push(j - 1); if (canSkip(z, j)) p.push(j - 2); return p; };
+const succs = (z, j) => { const s = [j]; if (j + 1 < z.length) s.push(j + 1); if (j + 2 < z.length && canSkip(z, j + 2)) s.push(j + 2); return s; };
+const endRows = z => (z.length >= 2 ? [z.length - 1, z.length - 2] : [0]);
+const minFrames = y => y.length + y.slice(1).filter((c, i) => c === y[i]).length;      // T >= U + R
+// forward pass with weights w(t, symbol); with w = 1 it counts the alignments
+function forward(z, T, w) {
+  const J = z.length, A = Array.from({ length: T }, () => new Array(J).fill(0));
+  if (T === 0) return { A, total: 0 };
+  A[0][0] = w(0, z[0]); if (J > 1) A[0][1] = w(0, z[1]);
+  for (let t = 1; t < T; t++) for (let j = 0; j < J; j++) {
+    let s = 0; for (const i of preds(z, j)) s += A[t - 1][i];
+    A[t][j] = s * w(t, z[j]);
+  }
+  return { A, total: endRows(z).reduce((s, j) => s + A[T - 1][j], 0) };
+}
+const countAlignments = (y, T) => (T < 1 ? 0 : forward(extend(y), T, () => 1).total);
+// which lattice nodes lie on at least one complete path (structurally)
+function aliveNodes(z, T) {
+  const J = z.length, F = forward(z, T, () => 1).A;
+  const B = Array.from({ length: T }, () => new Array(J).fill(0));
+  for (const j of endRows(z)) B[T - 1][j] = 1;
+  for (let t = T - 2; t >= 0; t--) for (let j = 0; j < J; j++) B[t][j] = succs(z, j).some(n => B[t + 1][n]) ? 1 : 0;
+  return F.map((row, t) => row.map((v, j) => v > 0 && B[t][j] > 0));
+}
+// a uniformly random alignment of y with T frames (null if none fits)
+function sampleAlignment(y, T) {
+  const z = extend(y), F = forward(z, T, () => 1).A, ends = endRows(z);
+  const tot = ends.reduce((s, j) => s + F[T - 1][j], 0);
+  if (!(tot > 0)) return null;
+  const pick = (cands, wt) => { let r = Math.random() * cands.reduce((s, i) => s + wt(i), 0); for (const i of cands) { r -= wt(i); if (r <= 0) return i; } return cands[cands.length - 1]; };
+  let j = pick(ends.filter(e => F[T - 1][e] > 0), e => F[T - 1][e]);
+  const rows = [j];
+  for (let t = T - 1; t > 0; t--) { j = pick(preds(z, j).filter(i => F[t - 1][i] > 0), i => F[t - 1][i]); rows.unshift(j); }
+  return rows.map(r => z[r]);
+}
+function shortestAlignment(y) { const out = []; y.forEach((c, i) => { if (i && y[i - 1] === c) out.push(EPS); out.push(c); }); return out; }
+// every complete walk through the lattice (only alive nodes are visited)
+function enumeratePaths(z, T, limit = 20000) {
+  const alive = aliveNodes(z, T), out = [], rows = [], ends = new Set(endRows(z));
+  function rec(t, j) {
+    if (out.length >= limit) return;
+    rows.push(j);
+    if (t === T - 1) { if (ends.has(j)) out.push(rows.slice()); }
+    else for (const n of succs(z, j)) if (alive[t + 1][n]) rec(t + 1, n);
+    rows.pop();
+  }
+  for (const s of (z.length >= 2 ? [0, 1] : [0])) if (T > 0 && alive[0][s]) rec(0, s);
+  return out;
+}
+function renormalize(P, t, i, v) {
+  v = Math.min(1, Math.max(0, isFinite(v) ? v : 0));
+  const others = P[t].reduce((s, x, k) => (k === i ? s : s + x), 0), K = P[t].length;
+  P[t] = P[t].map((x, k) => (k === i ? v : others > 0 ? x * (1 - v) / others : (1 - v) / (K - 1)));
+  P[t] = P[t].map(x => Math.round(x * 1e6) / 1e6);
+}
+function scoreTable(table, P, sym, onChange) {
+  const T = P.length;
+  let h = `<thead><tr><th></th>${P.map((_, t) => `<th>t = ${t + 1}</th>`).join("")}</tr></thead><tbody>`;
+  sym.forEach((c, i) => {
+    h += `<tr><th class="sy" style="color:${symColor(c)}">${esc(c)}</th>`;
+    for (let t = 0; t < T; t++) {
+      const v = P[t][i], col = symColor(c);
+      h += `<td style="background:color-mix(in srgb, ${col} ${Math.round(6 + 60 * v)}%, transparent)"><input type="number" min="0" max="1" step="0.05" value="${+v.toFixed(3)}" data-t="${t}" data-i="${i}" aria-label="p${t + 1}(${c})"></td>`;
+    }
+    h += "</tr>";
+  });
+  table.innerHTML = h + "</tbody>";
+  table.querySelectorAll("input").forEach(inp => inp.addEventListener("change", e => {
+    renormalize(P, +e.target.dataset.t, +e.target.dataset.i, parseFloat(e.target.value));
+    onChange();
+  }));
+}
+
+// ================================================================= 1. Collapse
+const C = { y: "salaam".split(""), path: "ε s s a l a ε a m m".split(" "), pen: EPS };
+const alphabetOf = y => [EPS, ...[...new Set(y)]];
+function cTarget(raw) {
+  const s = [...raw.replace(/\s+/g, "").toLowerCase()].filter(c => c !== EPS && c !== "-" && c !== "_").slice(0, 8);
+  return s.length ? s : ["a"];
+}
+function drawPen() {
+  const box = $("c-pen"); box.innerHTML = "";
+  for (const c of alphabetOf(C.y)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = c; b.style.color = C.pen === c ? "#fff" : symColor(c);
+    b.setAttribute("aria-pressed", C.pen === c); b.setAttribute("aria-label", c === EPS ? "Pen: blank" : `Pen: ${c}`);
+    b.addEventListener("click", () => { C.pen = c; drawPen(); });
+    box.appendChild(b);
+  }
+}
+let cGeom = null, painting = false;
+function drawCollapse() {
+  const svg = $("c-plot"), T = C.path.length, W = 900, H = 330, left = 18, right = 196;
+  svg.innerHTML = ""; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const span = W - left - right, fw = Math.min(62, span / T), x0 = left + (span - fw * T) / 2;
+  const cx = t => x0 + (t + 0.5) * fw, cw = Math.min(46, fw * 0.8), ch = Math.min(38, cw * 0.95);
+  const yOut = 52, yMerge = 140, yAlign = 228, yFrame = 288;
+  cGeom = { x0, fw, T, yAlign };
+  const groups = [];
+  for (let t = 0; t < T;) { let u = t; while (u + 1 < T && C.path[u + 1] === C.path[t]) u++; groups.push({ a: t, b: u, c: C.path[t], x: (cx(t) + cx(u)) / 2 }); t = u + 1; }
+  const kept = groups.filter(g => g.c !== EPS);
+  // frames
+  el("rect", { x: x0, y: yFrame - 20, width: fw * T, height: 30, fill: "#f3f6fa", rx: 4 }, svg);
+  for (let t = 0; t < T; t++) txt(svg, cx(t), yFrame, String(t + 1), { fill: COL.muted, "font-size": 13, "text-anchor": "middle" });
+  // lines: alignment -> merge -> output
+  groups.forEach(g => { for (let t = g.a; t <= g.b; t++) el("line", { x1: cx(t), y1: yAlign - ch / 2, x2: g.x, y2: yMerge + ch / 2, stroke: symColor(g.c), "stroke-width": 1.6, "stroke-opacity": 0.65 }, svg); });
+  const ox = k => x0 + (k + 0.5) * (fw * T / Math.max(kept.length, 1));
+  kept.forEach((g, k) => el("line", { x1: g.x, y1: yMerge - ch / 2, x2: ox(k), y2: yOut + ch / 2, stroke: symColor(g.c), "stroke-width": 1.6, "stroke-opacity": 0.65 }, svg));
+  // chips
+  for (let t = 0; t < T; t++) {
+    const g = svgChip(svg, cx(t), yAlign, C.path[t], cw, ch);
+    g.style.cursor = "pointer"; tip(g, `frame ${t + 1}: ${C.path[t]} (click to paint ${C.pen})`);
+  }
+  groups.forEach(g => {
+    svgChip(svg, g.x, yMerge, g.c, cw, ch, { opacity: g.c === EPS ? 0.55 : 1 });
+    if (g.c === EPS) {
+      const s = 9, yy = yMerge - ch / 2 - 13;
+      el("path", { d: `M${g.x - s},${yy - s * 0.6} L${g.x + s},${yy + s * 0.6} M${g.x + s},${yy - s * 0.6} L${g.x - s},${yy + s * 0.6}`, stroke: COL.red, "stroke-width": 2.4, "stroke-linecap": "round" }, svg);
+    }
+  });
+  kept.forEach((g, k) => svgChip(svg, ox(k), yOut, g.c, cw, ch));
+  if (!kept.length) txt(svg, x0 + fw * T / 2, yOut + 6, "(empty)", { fill: COL.muted, "font-size": 16, "text-anchor": "middle", "font-style": "italic" });
+  // labels
+  const lx = W - right + 18, out = collapse(C.path).join(""), ok = out === C.y.join("");
+  txt(svg, lx, yAlign - 2, "alignment:", { fill: COL.muted, "font-size": 15 });
+  txt(svg, lx, yAlign + 17, "one symbol per frame", { fill: COL.muted, "font-size": 15 });
+  txt(svg, lx, yMerge + 5, "1. merge repeats", { fill: COL.ink, "font-size": 16 });
+  txt(svg, lx, yOut - 6, "2. remove ε", { fill: COL.ink, "font-size": 16 });
+  txt(svg, lx, yOut + 18, `→ ${out || "(empty)"}`, { fill: ok ? COL.green : COL.red, "font-size": 18, "font-weight": 600 });
+  txt(svg, lx, yFrame, "frame", { fill: COL.muted, "font-size": 13 });
+  // verdict and facts
+  const target = C.y.join(""), U = C.y.length, minT = minFrames(C.y), R = minT - U;
+  const v = $("c-verdict");
+  if (ok) { v.className = "verdict good"; v.innerHTML = `✓ <b>${esc(C.path.join(" "))}</b> collapses to <b>${esc(target)}</b>: a valid alignment.`; }
+  else {
+    const squeeze = s => s.replace(/(.)\1+/g, "$1");
+    const merged = squeeze(out) === squeeze(target) && out.length < target.length;
+    v.className = "verdict bad";
+    v.innerHTML = `✗ collapses to <b>${esc(out || "(empty)")}</b>, not <b>${esc(target)}</b>.` +
+      (merged ? " A double letter merged: put an ε between its two copies." : "");
+  }
+  const n = countAlignments(C.y, T);
+  const row = [minT, minT + 1, minT + 3, 2 * minT + 4, 50, 100].filter((x, i, a) => a.indexOf(x) === i && x >= minT && x !== T);
+  $("c-read").innerHTML = `T = ${T} frames · U = ${U} letters · R = ${R} double ${R === 1 ? "letter" : "letters"} → the shortest alignment has U + R = <b>${minT}</b> frames.` +
+    `<br>Valid alignments of <b>${esc(target)}</b> with T = ${T}: <b>${big(n)}</b>. They grow fast: ` +
+    `${row.map(t => `T = ${t}: ${big(countAlignments(C.y, t))}`).join(" · ")}`;
+  $("c-minus").disabled = T <= 1; $("c-plus").disabled = T >= 16;
+}
+function cFrameAt(evt) {
+  const svg = $("c-plot"), pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  if (Math.abs(p.y - cGeom.yAlign) > 40) return -1;
+  const t = Math.floor((p.x - cGeom.x0) / cGeom.fw);
+  return t >= 0 && t < cGeom.T ? t : -1;
+}
+function paintAt(evt) { const t = cFrameAt(evt); if (t >= 0 && C.path[t] !== C.pen) { C.path[t] = C.pen; drawCollapse(); } }
+$("c-plot").addEventListener("pointerdown", e => { if (cFrameAt(e) < 0) return; e.preventDefault(); painting = true; $("c-plot").setPointerCapture(e.pointerId); paintAt(e); });
+$("c-plot").addEventListener("pointermove", e => { if (painting) paintAt(e); });
+["pointerup", "pointercancel"].forEach(ev => $("c-plot").addEventListener(ev, () => { painting = false; }));
+function cSetTarget(y, keepPath) {
+  C.y = y; if (!alphabetOf(y).includes(C.pen)) C.pen = EPS;
+  const T = Math.max(C.path.length, minFrames(y));
+  if (!keepPath) C.path = sampleAlignment(y, T) || shortestAlignment(y);
+  $("c-target").value = y.join(""); drawPen(); drawCollapse();
+}
+function cRandom() { C.path = sampleAlignment(C.y, Math.max(C.path.length, minFrames(C.y))) || shortestAlignment(C.y); drawCollapse(); }
+$("c-target").addEventListener("change", e => cSetTarget(cTarget(e.target.value), false));
+$("c-minus").addEventListener("click", () => { if (C.path.length > 1) { C.path.pop(); drawCollapse(); } });
+$("c-plus").addEventListener("click", () => { if (C.path.length < 16) { C.path.push(EPS); drawCollapse(); } });
+$("c-ex").addEventListener("click", () => { C.path = "ε s s a l a ε a m m".split(" "); cSetTarget("salaam".split(""), true); });
+$("c-trap").addEventListener("click", () => { C.path = "ε s ε a l ε a a m ε".split(" "); cSetTarget("salaam".split(""), true); });
+$("c-short").addEventListener("click", () => { C.path = shortestAlignment(C.y); drawCollapse(); });
+$("c-rand").addEventListener("click", cRandom);
+function cTyped() {
+  const raw = $("c-type").value.trim(); if (!raw) return;
+  const toks = (/\s/.test(raw) ? raw.split(/\s+/) : [...raw]).map(s => (["-", "_", "ε", "ϵ"].includes(s) ? EPS : s.toLowerCase())).slice(0, 16);
+  if (toks.length) { C.path = toks; drawCollapse(); }
+}
+$("c-go").addEventListener("click", cTyped);
+$("c-type").addEventListener("keydown", e => { if (e.key === "Enter") cTyped(); });
+
+// ================================================================= 2. Lattice
+const TOY = [[0.2, 0.7, 0.1], [0.5, 0.2, 0.3], [0.2, 0.1, 0.7]];
+const L = { sym: [EPS, "s", "a"], P: TOY.map(r => r.slice()), y: ["s", "a"], shown: 3, sel: null, path: null, hideDead: false };
+function rowNames(z) {
+  let e = 0; const count = {}; z.forEach(c => { if (c !== EPS) count[c] = (count[c] || 0) + 1; });
+  const seen = {};
+  return z.map(c => {
+    if (c === EPS) return EPS + sub(++e);
+    seen[c] = (seen[c] || 0) + 1;
+    return count[c] > 1 ? c + sub(seen[c]) : c;
+  });
+}
+function lState() {
+  const z = extend(L.y), T = L.P.length, idx = z.map(c => L.sym.indexOf(c));
+  const F = forward(z, T, (t, c) => L.P[t][L.sym.indexOf(c)]);
+  return { z, T, idx, A: F.A, total: F.total, names: rowNames(z), alive: aliveNodes(z, T) };
+}
+function cellEquation(S, t, j) {
+  const { z, A, names, idx } = S, a = `α${sub(t + 1)}(${names[j]})`;
+  if (t === 0) return j <= 1 ? `<b>${a} = p₁(${z[j]}) = ${fmt(A[0][j])}</b>: a start row.` : `<b>${a} = 0</b>: no path can start in row ${names[j]}.`;
+  const ps = preds(z, j);
+  let why;
+  if (j === 0) why = "The first row: nothing above it, so only the stay arrow comes in.";
+  else if (z[j] === EPS) why = "Case 1, an ε row: a skip would jump over a letter.";
+  else if (j >= 2 && z[j] === z[j - 2]) why = `Case 1, ${z[j]} repeats the letter two rows up: a skip would merge them.`;
+  else if (j >= 2) why = `Case 2, a new letter (${z[j - 2]} ≠ ${z[j]}): the skip from ${names[j - 2]} is allowed.`;
+  else why = "The first letter: there is no row two above, so two arrows come in.";
+  return `<b>${a} = [${ps.map(i => `α${sub(t)}(${names[i]})`).join(" + ")}] · p${sub(t + 1)}(${z[j]})` +
+         ` = (${ps.map(i => fmt(A[t - 1][i])).join(" + ")}) · ${fmt(L.P[t][idx[j]])} = ${fmt(A[t][j])}</b><br>${why}`;
+}
+function drawLattice() {
+  const S = lState(), { z, T, A, alive, names } = S, J = z.length, svg = $("l-plot");
+  const W = 900, top = 30, left = 92, right = 56;
+  const rowGap = Math.min(66, 400 / Math.max(J - 1, 1)), H = top + 44 + (J - 1) * rowGap + 52;
+  svg.innerHTML = ""; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const colGap = (W - left - right) / Math.max(T - 1, 1), r = Math.min(25, rowGap * 0.39, colGap * 0.3);
+  const X = t => (T === 1 ? (left + W - right) / 2 : left + t * colGap), Y = j => top + 44 + j * rowGap;
+  const done = Math.min(L.shown, T), complete = done === T;
+  const onPath = new Set(), pathEdges = new Set();
+  if (L.path) L.path.forEach((j, t) => { onPath.add(`${t},${j}`); if (t) pathEdges.add(`${t},${L.path[t - 1]},${j}`); });
+  const selIn = new Set();
+  if (L.sel && L.sel.t > 0) preds(z, L.sel.j).forEach(i => selIn.add(`${L.sel.t},${i},${L.sel.j}`));
+  for (let t = 0; t < T; t++) txt(svg, X(t), top, `t = ${t + 1}`, { fill: COL.muted, "font-size": 16, "text-anchor": "middle" });
+  z.forEach((c, j) => txt(svg, 44, Y(j) + 7, names[j], { fill: symColor(c), "font-size": 21, "text-anchor": "middle", "font-family": "IBM Plex Mono, monospace" }));
+  // edges
+  for (let t = 1; t < T; t++) for (let j = 0; j < J; j++) {
+    const ps = preds(z, j), sumIn = ps.reduce((s, i) => s + A[t - 1][i], 0);
+    for (const i of ps) {
+      if (L.hideDead && !(alive[t - 1][i] && alive[t][j])) continue;
+      const kind = i === j ? 0 : i === j - 1 ? 1 : 2, base = [COL.gray, COL.green, COL.blue][kind];
+      let color = COL.faint, width = 1.4, dash = null;
+      const key = `${t},${i},${j}`;
+      if (L.path) { if (pathEdges.has(key)) { color = COL.red; width = 4.2; } else { color = COL.faint; } }
+      else if (t < done) {
+        if (A[t - 1][i] > 0) { color = base; width = 1.2 + 5 * (sumIn > 0 ? A[t - 1][i] / sumIn : 0); }
+        else { color = COL.light; dash = "5 5"; }
+        if (selIn.has(key)) width += 2.5;
+      }
+      else if (selIn.has(key)) { color = base; width = 2.6; }
+      arrow(svg, X(t - 1), Y(i), X(t), Y(j), r + 2, r + 3, color, width, dash);
+    }
+  }
+  // nodes
+  for (let t = 0; t < T; t++) for (let j = 0; j < J; j++) {
+    const filled = t < done, isStart = t === 0 && j <= 1, isEnd = t === T - 1 && endRows(z).includes(j);
+    const dead = !alive[t][j], sel = L.sel && L.sel.t === t && L.sel.j === j, op = onPath.has(`${t},${j}`);
+    let stroke = filled ? symColor(z[j]) : COL.node, sw = 2.2, fill = "#fff";
+    if (isStart) { stroke = COL.green; sw = 3; }
+    if (isEnd) { stroke = COL.purple; sw = 3; if (complete) { fill = "#fde9e7"; stroke = COL.red; } }
+    if (op) { stroke = COL.red; sw = 3.4; fill = "#fde9e7"; }
+    if (sel) { stroke = COL.orange; sw = 4; fill = "#fcefe2"; }
+    const g = el("g", { opacity: L.hideDead && dead ? 0.15 : 1, style: "cursor:pointer" }, svg);
+    el("circle", { cx: X(t), cy: Y(j), r, fill, stroke, "stroke-width": sw }, g);
+    const label = filled ? fmt(A[t][j]) : "?";
+    txt(g, X(t), Y(j) + 5, label, { fill: filled ? "#333" : "#b9c2ce", "font-size": filled ? Math.min(15, r * 0.62, 1.8 * r / (0.6 * label.length)) : 17, "text-anchor": "middle", "font-family": "IBM Plex Mono, monospace" });
+    tip(g, `${names[j]}, t = ${t + 1}${dead ? " (cannot be on a complete path)" : ""}`);
+    g.addEventListener("click", () => { L.sel = sel ? null : { t, j }; L.path = null; if (L.sel && L.sel.t >= L.shown) L.shown = L.sel.t + 1; renderLattice(false); });
+  }
+  if (complete) txt(svg, (X(0) + X(T - 1)) / 2, H - 14, `P(${L.y.join("")} | X) = ${endRows(z).filter(j => j >= 0).map(j => fmt(A[T - 1][j])).reverse().join(" + ")} = ${fmt(S.total)}`, { fill: COL.red, "font-size": 17, "text-anchor": "middle" });
+  // readout
+  const rd = $("l-read"), [jl, jlast] = [J - 2, J - 1];
+  if (L.sel) rd.innerHTML = cellEquation(S, L.sel.t, L.sel.j);
+  else if (L.path) {
+    const p = L.path.map((j, t) => L.P[t][S.idx[j]]);
+    rd.innerHTML = `<b>${L.path.map(j => z[j]).join(" ")}</b> = ${p.map(fmt).join(" · ")} = <b>${fmt(p.reduce((a, b) => a * b, 1))}</b>`;
+  }
+  else if (!complete) rd.innerHTML = `Filled ${done} of ${T} columns. Press <b>Step</b> (or Space), or click a cell.`;
+  else if (S.total > 0) rd.innerHTML = `<b>P(${L.y.join("")} | X) = α${sub(T)}(${names[jl]}) + α${sub(T)}(${names[jlast]}) = ${fmt(A[T - 1][jl])} + ${fmt(A[T - 1][jlast])} = ${fmt(S.total)}</b> · CTC loss −log P = ${(-Math.log(S.total)).toFixed(2)}`;
+  else rd.innerHTML = `<b>P(${L.y.join("")} | X) = 0.</b>` + (T < minFrames(L.y) ? ` ${L.y.join("")} needs at least U + R = ${minFrames(L.y)} frames: no alignment fits, and the loss is infinite (PyTorch: zero_infinity=True).` : "");
+  $("l-step").disabled = done >= T;
+  return S;
+}
+function drawPaths(S) {
+  const { z, T, idx } = S, all = enumeratePaths(z, T);
+  const scored = all.map(rows => { const p = rows.map((j, t) => L.P[t][idx[j]]); return { rows, p, prob: p.reduce((a, b) => a * b, 1) }; })
+                    .sort((a, b) => b.prob - a.prob);
+  const box = $("l-paths"), show = scored.slice(0, 12), maxP = scored.length ? scored[0].prob : 1;
+  box.innerHTML = "";
+  box.style.setProperty("--chipsW", `${(2.1 * T + 0.4).toFixed(1)}em`);
+  box.style.setProperty("--numW", `${(3.7 * T).toFixed(1)}em`);
+  show.forEach(s => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "path";
+    const key = s.rows.join(",");
+    b.setAttribute("aria-pressed", L.path && L.path.join(",") === key);
+    b.innerHTML = `${chipsHTML(s.rows.map(j => z[j]))}<span class="num">${s.p.map(fmt).join(" · ")}</span><span class="p">${fmt(s.prob)}</span>` +
+                  `<span class="barbg"><span class="barfg" style="display:block;width:${maxP > 0 ? (100 * s.prob / maxP).toFixed(1) : 0}%"></span></span>`;
+    b.addEventListener("click", () => { L.path = L.path && L.path.join(",") === key ? null : s.rows.slice(); L.sel = null; renderLattice(false); });
+    box.appendChild(b);
+  });
+  const sum = scored.reduce((a, s) => a + s.prob, 0), y = L.y.join(""), v = $("l-sum");
+  if (!scored.length) { v.className = "verdict bad"; v.innerHTML = `No alignment of <b>${y}</b> fits in ${T} frames: it needs at least U + R = ${minFrames(L.y)}.`; return; }
+  const more = scored.length > show.length ? ` (the list shows the best ${show.length})` : "";
+  const best = scored[0];
+  v.className = "verdict good";
+  v.innerHTML = `<b>${scored.length}</b> ${scored.length === 1 ? "alignment" : "alignments"}${more}. Their sum = <b>${fmt(sum)}</b> = what the lattice gives, ${fmt(S.total)}. ` +
+                `Best path <b>${best.rows.map(j => z[j]).join(" ")}</b> = ${fmt(best.prob)}, ${pct(best.prob / sum)} of the total. Loss −log P = ${(-Math.log(sum)).toFixed(2)}.`;
+}
+function renderLattice(rebuildTable = true) {
+  if (rebuildTable) scoreTable($("l-scores"), L.P, L.sym, () => { L.path = null; renderLattice(true); });
+  document.querySelectorAll(".l-pre").forEach(b => b.setAttribute("aria-pressed", b.dataset.y === L.y.join("")));
+  L.shown = Math.min(L.shown, L.P.length);
+  const S = drawLattice(); drawPaths(S);
+  $("l-minus").disabled = L.P.length <= 1; $("l-plus").disabled = L.P.length >= 8;
+}
+function lSetTarget(raw) {
+  const y = [...raw.toLowerCase()].filter(c => c === "s" || c === "a").slice(0, 4);
+  L.y = y.length ? y : ["s", "a"]; $("l-target").value = L.y.join(""); L.sel = null; L.path = null; renderLattice(false);
+}
+$("l-target").addEventListener("change", e => lSetTarget(e.target.value));
+document.querySelectorAll(".l-pre").forEach(b => b.addEventListener("click", () => lSetTarget(b.dataset.y)));
+$("l-step").addEventListener("click", () => { L.sel = null; L.path = null; L.shown = Math.min(L.shown + 1, L.P.length); renderLattice(false); });
+$("l-fill").addEventListener("click", () => { L.sel = null; L.path = null; L.shown = L.P.length; renderLattice(false); });
+$("l-clear").addEventListener("click", () => { L.sel = null; L.path = null; L.shown = 0; renderLattice(false); });
+$("l-dead").addEventListener("change", e => { L.hideDead = e.target.checked; renderLattice(false); });
+$("l-plus").addEventListener("click", () => { if (L.P.length < 8) { L.P.push([0.5, 0.25, 0.25]); L.shown = L.P.length; L.path = null; L.sel = null; renderLattice(); } });
+$("l-minus").addEventListener("click", () => { if (L.P.length > 1) { L.P.pop(); L.path = null; L.sel = null; renderLattice(); } });
+$("l-toy").addEventListener("click", () => { L.P = TOY.map(r => r.slice()); L.y = ["s", "a"]; $("l-target").value = "sa"; L.shown = 3; L.sel = null; L.path = null; renderLattice(); });
+
+// ================================================================= 3. Decode
+const PRESETS = {
+  act: { P: [[0.6, 0.4, 0], [0.6, 0.4, 0]], k: 2, note: "Activity 4: greedy says (empty), but \"a\" has the larger total. A beam of 2 finds it; a beam of 1 does not." },
+  trap: { P: [[0.25, 0.35, 0.4], [0.25, 0.35, 0.4], [0.65, 0.35, 0]], k: 1,
+          note: "In the spirit of Hannun (2017): b has the top score in frames 1 and 2, so greedy says b. But a's probability is spread over more paths. Try k = 1, then k = 2." },
+};
+const D = { sym: [EPS, "a", "b"], P: PRESETS.act.P.map(r => r.slice()), k: 2, step: 2, note: PRESETS.act.note };
+function prefixBeam(P, sym, k) {
+  let beams = new Map([["", [1, 0]]]); const hist = [];
+  for (let t = 0; t < P.length; t++) {
+    const nxt = new Map(), add = (q, pb, pnb) => { const o = nxt.get(q) || [0, 0]; nxt.set(q, [o[0] + pb, o[1] + pnb]); };
+    for (const [q, [pb, pnb]] of beams) sym.forEach((c, i) => {
+      const p = P[t][i]; if (p === 0) return;
+      if (c === EPS) add(q, (pb + pnb) * p, 0);                       // the path ends in ε, the prefix is unchanged
+      else if (q.length && q[q.length - 1] === c) { add(q, 0, pnb * p); add(q + c, 0, pb * p); }   // held, or a new copy after ε
+      else add(q + c, 0, (pb + pnb) * p);                              // a new letter
+    });
+    const ranked = [...nxt.entries()].map(([q, [pb, pnb]]) => ({ q, pb, pnb, tot: pb + pnb })).filter(r => r.tot > 0)
+                                     .sort((a, b) => b.tot - a.tot || a.q.length - b.q.length || (a.q < b.q ? -1 : 1));
+    ranked.forEach((r, i) => { r.kept = i < k; });
+    hist.push(ranked);
+    beams = new Map(ranked.filter(r => r.kept).map(r => [r.q, [r.pb, r.pnb]]));
+  }
+  return hist;
+}
+function exactTotals(P, sym) {
+  const T = P.length, K = sym.length, tot = new Map(), idx = new Array(T).fill(0);
+  for (let n = 0; n < K ** T; n++) {
+    let m = n, p = 1; for (let t = 0; t < T; t++) { idx[t] = m % K; m = Math.floor(m / K); p *= P[t][idx[t]]; }
+    if (p === 0) continue;
+    const q = collapse(idx.map(i => sym[i])).join(""); tot.set(q, (tot.get(q) || 0) + p);
+  }
+  return [...tot.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+}
+const argmax = row => row.reduce((bi, v, i) => (v > row[bi] ? i : bi), 0);
+const show = q => (q === "" ? "(empty)" : q);
+function renderDecode(rebuildTable = true) {
+  const T = D.P.length;
+  if (rebuildTable) scoreTable($("d-scores"), D.P, D.sym, () => { D.step = D.P.length; renderDecode(true); });
+  D.step = Math.min(D.step, T);
+  $("d-presetnote").textContent = D.note || "";
+  // k buttons
+  const kb = $("d-k"); kb.innerHTML = "";
+  [1, 2, 3, 4].forEach(k => { const b = document.createElement("button"); b.type = "button"; b.textContent = String(k); b.setAttribute("aria-pressed", D.k === k);
+    b.addEventListener("click", () => { D.k = k; renderDecode(false); }); kb.appendChild(b); });
+  // greedy
+  const g = D.P.map(argmax).map(i => D.sym[i]), gp = D.P.reduce((s, row) => s * row[argmax(row)], 1), gOut = collapse(g).join("");
+  $("d-greedy").innerHTML = `<h2>Greedy <small>best symbol per frame</small></h2>
+    <div>${chipsHTML(g)} &nbsp;→&nbsp; ${chipsHTML([...gOut])}</div>
+    <div class="read">path score ${D.P.map(row => fmt(row[argmax(row)])).join(" · ")} = <b>${fmt(gp)}</b></div>`;
+  // exact
+  const ex = exactTotals(D.P, D.sym), top = ex.slice(0, 5), maxT = ex.length ? ex[0][1] : 1;
+  $("d-exact").innerHTML = `<h2>Exact <small>every path, added per transcript</small></h2>` +
+    top.map(([q, p], i) => `<div class="tr${i === 0 ? " best" : ""}"><span>${esc(show(q))}</span><span class="barbg"><span class="barfg" style="display:block;width:${(100 * p / maxT).toFixed(1)}%"></span></span><span>${fmt3(p)}</span></div>`).join("") +
+    `<div class="read">${ex.length} transcripts in all, from ${D.sym.length}<sup>${T}</sup> = ${D.sym.length ** T} paths.</div>`;
+  // beam
+  const hist = prefixBeam(D.P, D.sym, D.k), box = $("d-beam");
+  box.innerHTML = `<div class="beamcol"><h3>start</h3><div class="cand kept">${chipsHTML([])}<span class="tot">1</span></div></div>` +
+    hist.slice(0, D.step).map((ranked, t) => `<div class="beamcol"><h3>after t = ${t + 1} · keep ${D.k}</h3>` +
+      ranked.map(r => `<div class="cand ${r.kept ? "kept" : "pruned"}">${chipsHTML([...r.q])}<span class="tot">${fmt(r.tot)}</span>` +
+        `<span class="nums" style="grid-column:1/-1">p<sub>ε</sub> ${fmt(r.pb)} · p<sub>¬ε</sub> ${fmt(r.pnb)}</span></div>`).join("") + `</div>`).join("");
+  // verdict
+  const v = $("d-verdict"), exBest = ex.length ? ex[0][0] : "";
+  if (D.step < T) { v.className = "verdict"; v.innerHTML = `Beam search: ${D.step} of ${T} frames. Press <b>Step</b> (or Space).`; }
+  else {
+    const fin = hist[T - 1].filter(r => r.kept), bOut = fin.length ? fin[0].q : "", bScore = fin.length ? fin[0].tot : 0;
+    const trueB = (ex.find(([q]) => q === bOut) || [0, 0])[1];
+    const okG = gOut === exBest, okB = bOut === exBest;
+    v.className = "verdict " + (okB ? "good" : "bad");
+    v.innerHTML = `Greedy → <b>${esc(show(gOut))}</b> ${okG ? "✓" : "✗"} · Prefix beam, k = ${D.k} → <b>${esc(show(bOut))}</b> ${okB ? "✓" : "✗"} · Exact best → <b>${esc(show(exBest))}</b> (${fmt3(ex[0][1])}).` +
+      (bScore < trueB - 1e-12 ? ` The beam's score for ${esc(show(bOut))} is ${fmt3(bScore)}, below its true ${fmt3(trueB)}: some of its paths were pruned.` : "");
+  }
+  $("d-step").disabled = D.step >= T;
+  $("d-minus").disabled = T <= 1; $("d-plus").disabled = T >= 6;
+}
+function dPreset(name) { const p = PRESETS[name]; D.P = p.P.map(r => r.slice()); D.k = p.k; D.step = 0; D.note = p.note; renderDecode(); }
+$("d-act").addEventListener("click", () => dPreset("act"));
+$("d-trap").addEventListener("click", () => dPreset("trap"));
+$("d-step").addEventListener("click", () => { D.step = Math.min(D.step + 1, D.P.length); renderDecode(false); });
+$("d-run").addEventListener("click", () => { D.step = D.P.length; renderDecode(false); });
+$("d-reset").addEventListener("click", () => { D.step = 0; renderDecode(false); });
+$("d-plus").addEventListener("click", () => { if (D.P.length < 6) { D.P.push([0.5, 0.25, 0.25]); D.step = D.P.length; D.note = ""; renderDecode(); } });
+$("d-minus").addEventListener("click", () => { if (D.P.length > 1) { D.P.pop(); D.step = Math.min(D.step, D.P.length); D.note = ""; renderDecode(); } });
+
+// ---------- language model (Activity 5) ----------
+const CANDS = [{ y: "wreck a nice beach", ctc: -3.0, lm: -12.0, words: 4, color: COL.orange },
+               { y: "recognize speech", ctc: -3.2, lm: -7.0, words: 2, color: COL.blue }];
+const LM = { lam: 0, beta: 0 };
+const lmScore = (c, lam, beta) => c.ctc + lam * c.lm + beta * c.words;
+function renderLM() {
+  const [A, B] = CANDS, { lam, beta } = LM;
+  $("o-lam").textContent = lam.toFixed(2); $("o-beta").textContent = beta.toFixed(2);
+  const tie = ((A.ctc - B.ctc) + beta * (A.words - B.words)) / (B.lm - A.lm);
+  const sA = lmScore(A, lam, beta), sB = lmScore(B, lam, beta), win = sA > sB ? A : sB > sA ? B : null;
+  $("lm-read").innerHTML = CANDS.map(c => `<span style="color:${c.color}">■</span> ${c.y}: ${c.ctc.toFixed(1)} + ${lam.toFixed(2)} · (${c.lm.toFixed(1)}) + ${beta.toFixed(2)} · ${c.words} = <b>${lmScore(c, lam, beta).toFixed(2)}</b>`).join("<br>");
+  const v = $("lm-verdict");
+  v.className = "verdict" + (win === B ? " good" : win === A ? " bad" : "");
+  v.innerHTML = (win ? `<b>${win.y}</b> wins.` : "<b>A tie.</b>") + ` The two scores tie at λ = <b>${tie.toFixed(2)}</b> for this β.` +
+    (lam >= 0.9 ? " With λ this large the LM overrules the audio: on real data, fluent text the speaker never said (hallucination)." : "") +
+    (beta > 0 && win === A ? " β rewards the longer candidate: too large a β inserts words." : "");
+  // plot: score against lambda
+  const svg = $("lm-plot"), W = 620, H = 250, L0 = 54, R0 = 18, T0 = 16, B0 = 40;
+  svg.innerHTML = ""; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const ys = [0, 1].flatMap(x => CANDS.map(c => lmScore(c, x, beta)));
+  const ymin = Math.floor(Math.min(...ys) - 0.5), ymax = Math.ceil(Math.max(...ys) + 0.5);
+  const X = x => L0 + x * (W - L0 - R0), Y = y => T0 + (ymax - y) / (ymax - ymin) * (H - T0 - B0);
+  el("line", { x1: L0, x2: W - R0, y1: H - B0, y2: H - B0, stroke: "#777" }, svg);
+  el("line", { x1: L0, x2: L0, y1: T0, y2: H - B0, stroke: "#777" }, svg);
+  const stepY = Math.max(1, Math.round((ymax - ymin) / 5));
+  for (let y = Math.ceil(ymin); y <= ymax; y += stepY) { el("line", { x1: L0 - 4, x2: L0, y1: Y(y), y2: Y(y), stroke: "#777" }, svg); txt(svg, L0 - 8, Y(y) + 4, String(y), { fill: COL.muted, "font-size": 12, "text-anchor": "end" }); }
+  for (let x = 0; x <= 1.0001; x += 0.25) { el("line", { x1: X(x), x2: X(x), y1: H - B0, y2: H - B0 + 4, stroke: "#777" }, svg); txt(svg, X(x), H - B0 + 18, x.toFixed(2), { fill: COL.muted, "font-size": 12, "text-anchor": "middle" }); }
+  txt(svg, W - R0, H - 6, "λ", { fill: COL.muted, "font-size": 14, "text-anchor": "end" });
+  txt(svg, 14, T0 + 4, "score", { fill: COL.muted, "font-size": 12 });
+  CANDS.forEach(c => { el("line", { x1: X(0), y1: Y(lmScore(c, 0, beta)), x2: X(1), y2: Y(lmScore(c, 1, beta)), stroke: c.color, "stroke-width": 3 }, svg);
+    txt(svg, X(1) - 4, Y(lmScore(c, 1, beta)) + (c === CANDS[0] ? 18 : -10), c.y, { fill: c.color, "font-size": 13, "text-anchor": "end", class: "halo" }); });
+  if (tie >= 0 && tie <= 1) { el("circle", { cx: X(tie), cy: Y(lmScore(A, tie, beta)), r: 5, fill: "#fff", stroke: "#333", "stroke-width": 2 }, svg);
+    txt(svg, X(tie) + 4, Y(lmScore(A, tie, beta)) - 12, `tie, λ = ${tie.toFixed(2)}`, { fill: "#333", "font-size": 12, class: "halo" }); }
+  el("line", { x1: X(lam), x2: X(lam), y1: T0, y2: H - B0, stroke: "#333", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+  CANDS.forEach(c => el("circle", { cx: X(lam), cy: Y(lmScore(c, lam, beta)), r: 5, fill: c.color }, svg));
+}
+$("lam").addEventListener("input", e => { LM.lam = +e.target.value; renderLM(); });
+$("beta").addEventListener("input", e => { LM.beta = +e.target.value; renderLM(); });
+
+// ================================================================= tabs and keys
+const TABS = ["collapse", "lattice", "decode"];
+const KEYS = { collapse: "<kbd>Space</kbd> random alignment", lattice: "<kbd>Space</kbd> next column", decode: "<kbd>Space</kbd> next beam step" };
+function showTab(name) {
+  if (!TABS.includes(name)) name = "collapse";
+  TABS.forEach(n => { $("panel-" + n).hidden = n !== name; $("tab-" + n).setAttribute("aria-selected", n === name); });
+  $("keys").innerHTML = KEYS[name];
+}
+TABS.forEach(n => $("tab-" + n).addEventListener("click", () => { history.replaceState(null, "", "#" + n); showTab(n); }));
+window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+document.addEventListener("keydown", e => {
+  if (e.key !== " " || e.repeat) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (["INPUT", "BUTTON", "SELECT", "TEXTAREA"].includes(tag)) return;
+  e.preventDefault();
+  if (!$("panel-collapse").hidden) cRandom();
+  else if (!$("panel-lattice").hidden) { L.sel = null; L.path = null; L.shown = Math.min(L.shown + 1, L.P.length); renderLattice(false); }
+  else { D.step = Math.min(D.step + 1, D.P.length); renderDecode(false); }
+});
+
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button"); if (b && e.detail > 0) b.blur(); });
+
+drawPen(); drawCollapse();
+renderLattice();
+renderDecode();
+renderLM();
+showTab(location.hash.slice(1));
+</script>
+</body>
+</html>
