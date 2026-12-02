@@ -20,17 +20,17 @@ defineProps({
 
 <template>
   <div v-if="$slidev.configs.title" class="bg-barBottom flex absolute w-full bottom-0 left-0 py-0.5 px-2 text-sm flex-items-center">
-    <div class="grid grid-cols-5 gap-8 h-full pl-2 flex">
-     {{ $slidev.configs.author }} 
-     <div class="divider"></div> 
-     {{ $slidev.configs.title }}
-     <div class="divider"></div> 
-     {{ $slidev.configs.year }}
-     <div class="divider"></div> 
-     {{ $slidev.configs.venue }}
-     <div class="divider"></div> 
-     Lecture {{ $slidev.configs.lecture }}
-    </div>    
+    <div class="flex flex-items-center gap-3 h-full pl-2 w-full min-w-0 whitespace-nowrap">
+     <span>{{ $slidev.configs.author }}</span>
+     <div class="divider"></div>
+     <span>{{ $slidev.configs.title }}</span>
+     <div class="divider"></div>
+     <span>{{ $slidev.configs.year }}</span>
+     <div class="divider"></div>
+     <span>{{ $slidev.configs.venue }}</span>
+     <div class="divider"></div>
+     <span class="min-w-0 overflow-hidden text-ellipsis">Lecture {{ $slidev.configs.lecture }}</span>
+    </div>
   </div>
 </template>
 
@@ -40,7 +40,8 @@ defineProps({
   width: 1px; /* Width of the divider line */
   height: 1em; /* Height can be adjusted as needed */
   background-color: azure; /* Color of the divider */
-  margin: 2px 10px; /* Spacing around the divider */
+  margin: 2px 0; /* Spacing around the divider */
+  flex: none;
 }
 
 .bg-barBottom {
