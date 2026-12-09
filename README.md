@@ -25,7 +25,7 @@ Structure | 2-hour lecture (Mon 8-10) and 2-hour lab (Mon 10-12, Tue 12-2, Tue 4
 TAs | Eng. Ahmed Aamer
 Communication | Moodle or Email or office hours. **no phone, no whatsapp**
 Lab Policy| Assignments, quizzes, and project milestones
-Book | "_Speech and Language Processing_", Jurafsky and Martin, 3rd Edition, 2025
+Book | "_Speech and Language Processing_", Jurafsky and Martin, 3rd Edition, 2026 draft (released 19 August 2026)
 Supplementary | [HuggingFace Audio Course](https://huggingface.co/learn/audio-course)
 Objective | Provide students with the theory and practical skills to build, adapt, and evaluate modern speech systems (recognition and synthesis), and to read the current literature critically
 Prerequisites | Deep Learning
@@ -65,8 +65,8 @@ Week| Date |Topic | Contents | Paper | CLO | Lecture | Assignment
 9 | 11-16 | CTC | Blank symbol, collapse function, summing over alignments, forward-backward, prefix beam search, shallow LM fusion | [Graves et al. (2006), _Connectionist Temporal Classification_](https://www.cs.toronto.edu/~graves/icml_2006.pdf) | 4 | [Lecture 7](lectures/lecture7.md) | 
 10 | 11-23 | Encoders  | CNN, BiLSTM, Transformer. Conformer/FastConformer, subsampling. | [Gulati et al. (2020), _Conformer_](https://arxiv.org/abs/2005.08100) | 4, 6 | [Lecture 8](lectures/lecture8.md) | [Assignment 7](assignments/assignment7.md)
 11 | 11-30 |  Weak Supervision | Transducer. Why labels are the bottleneck. Attention encoder-decoder, Whisper's multitask token format, hallucination and long-form chunking| [Graves (2012), _Sequence Transduction with RNNs_](https://arxiv.org/abs/1211.3711); [Radford et al. (2023), _Whisper_](https://arxiv.org/abs/2212.04356) | 4, 6 | [Lecture 9](lectures/lecture9.md) | No assignment
-12 | 12-07 | Neural Audio Codecs | VQ-VAE, straight-through estimator, codebook collapse, residual vector quantization, EnCodec, semantic vs acoustic tokens | [Défossez et al. (2022), _EnCodec_](https://arxiv.org/abs/2210.13438) | 5 | | **Working system + training curves, Due Dec 12**
-13 | 12-14 | TTS as Language Modelling | VALL-E's two-stage AR + NAR recipe, zero-shot voice cloning from a 3-second prompt, instability and duration control, flow-matching alternatives, vocoders, MOS and speaker similarity. Closing: Speech LLMs (speech encoder + projector + LLM) | [Wang et al. (2023), _VALL-E_](https://arxiv.org/abs/2301.02111); optional: [Tang et al. (2023), _SALMONN_](https://arxiv.org/abs/2310.13289) | 5, 6 | | **Final report, Due Dec 18**
+12 | 12-07 | Midterm Review and Course Recap | review midterm exam, highlight where marks are lost, highlight how to answer. Connecting all materials we have studied |  |  | [Lecture 10](lectures/lecture10.md) [Midterm Review](lectures/midterm-review.md) | **Working system + training curves, Due Dec 12**
+13 | 12-14 | Neural Audio Codecs , TTS as Language Modelling | VQ-VAE, straight-through estimator, codebook collapse, residual vector quantization, EnCodec, semantic vs acoustic tokens. VALL-E's two-stage AR + NAR recipe, zero-shot voice cloning from a 3-second prompt, instability and duration control, flow-matching alternatives, vocoders, MOS and speaker similarity. Closing: Speech LLMs (speech encoder + projector + LLM) | [Wang et al. (2023), _VALL-E_](https://arxiv.org/abs/2301.02111); optional: [Tang et al. (2023), _SALMONN_](https://arxiv.org/abs/2310.13289) | 5, 6 | | **Final report, Due Dec 18**
 14 | 12-21 | **Project Demos** | Team presentations and evaluation | - | 4, 5, 6 | | 
 15 | 12-28 | **Project Demos** | Team presentations and evaluation | - | 4, 5, 6 | | 
 16 | | **Final** | | | all | |

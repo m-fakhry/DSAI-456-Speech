@@ -522,4 +522,4 @@ class: text-center
 
 # Learn More
 
-[Course Homepage](https://github.com/m-fakhry/DSAI-456-Speech) · [J&M Ch. 16](https://web.stanford.edu/~jurafsky/slp3/) · [WASP](https://www.speechandhearing.net/laboratory/webtools.php) · [Chrome Music Lab: Spectrogram](https://musiclab.chromeexperiments.com/Spectrogram/)
+[Course Homepage](https://github.com/m-fakhry/DSAI-456-Speech) · [J&M Ch. 15](https://web.stanford.edu/~jurafsky/slp3/15.pdf) · [WASP](https://www.speechandhearing.net/laboratory/webtools.php) · [Chrome Music Lab: Spectrogram](https://musiclab.chromeexperiments.com/Spectrogram/)
